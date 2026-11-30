@@ -48,8 +48,10 @@
     const name = r.killer ? r.killer.name : (r.sources[0] && !r.sources[0].condi ? r.sources[0].name : "");
     // Only another player has a spec icon; an NPC or the world gets its initial.
     const icon = r.killer && r.killer.player && axidps.specIcon ? axidps.specIcon(name) : "";
+    // The SVG is sharp at this size; axidps before 1.0.13 has only the small PNG, so fall back to it.
+    const svg = icon ? icon.replace(/\.png$/, ".svg") : "";
     return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="62" fill="#120709" stroke="#ecdfc6" stroke-width="3"/>${arcs}</svg>` +
-      (icon ? `<img src="${esc(icon)}" alt="">` : `<div class="glyph">${esc((name || "?").charAt(0))}</div>`);
+      (icon ? `<img src="${esc(svg)}" data-png="${esc(icon)}" alt="">` : `<div class="glyph">${esc((name || "?").charAt(0))}</div>`);
   }
 
   function ticks(r) {
@@ -81,8 +83,10 @@
   function draw(r) {
     const d = R.describe(r, fmt);
     $("emb").innerHTML = emblem(r);
+    const img = $("emb").querySelector("img");
+    if (img) img.addEventListener("error", () => { if (img.src.endsWith(".svg")) img.src = img.dataset.png; }, {once: true});
     $("felled").textContent = d.headline;
-    $("blow").innerHTML = d.blow ? `${esc(d.blow.lead)} <strong>${esc(d.blow.value)}</strong>` : "";
+    $("blow").innerHTML = !d.blow ? "" : esc(d.blow.lead) + (d.blow.value ? ` <strong>${esc(d.blow.value)}</strong>` : "");
     $("sub").textContent = d.sub;
     $("ticks").innerHTML = ticks(r);
     $("from").textContent = `${Math.round((r.span.end - r.span.start) / 1000)} seconds before`;

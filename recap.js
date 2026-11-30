@@ -235,8 +235,11 @@
     const f = fmt || (n => String(n));
     const secs = ms => Math.max(1, Math.round(ms / 1000));
     const headline = r.finishedBy === "your fall" ? "Defeated" : `Felled by ${r.finishedBy}`;
-    const blow = !r.killer ? null : {value: f(r.killer.value),
-      lead: r.killer.skill && r.killer.skill !== r.killer.name ? `${r.killer.skill}, finishing blow` : "Finishing blow"};
+    // A finisher (a stomp) does no damage: no number, and the game's "Generic Kill" isn't worth naming.
+    const k = r.killer;
+    const finisher = k && !(k.value > 0);
+    const blow = !k ? null : finisher ? {value: "", lead: r.downer ? "Finished off while downed" : "Finishing blow"}
+      : {value: f(k.value), lead: k.skill && k.skill !== k.name ? `${k.skill}, finishing blow` : "Finishing blow"};
     let sub = "";
     if (r.downer) {
       const how = r.downer.skill ? `${article(r.downer.name)}'s ${r.downer.skill}` : article(r.downer.name);

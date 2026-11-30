@@ -25,7 +25,7 @@ const stub = `<script>window.axidps = {window: {show() {}, hide() {}, toggle() {
   send() {}, toast() {}, events: ["combat"], esc: s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]),
   fmt: n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n), specIcon: () => ""};</script>`;
 html = html.replace('<script src="/_sdk/axidps.js"></script>', stub).replace(/src="(recap|card)\.js"/g, 'src="../$1.js"')
-  .replace(/url\("fonts\//g, 'url("../fonts/');
+  .replace(/url\("fonts\//g, 'url("../fonts/').replace('src="band.png"', 'src="../band.png"');
 html += `<style>body{background:#2b2d2f}</style><script>window.__showRecap(${JSON.stringify(rec)});</script>`;
 fs.writeFileSync(path.join(__dirname, "preview.html"), html);
 console.log("wrote dev/preview.html");
