@@ -154,3 +154,20 @@ test("article and names", () => {
   const r = run([hit(1000, 30, 100, 1, "kill"), state(1000, "dead")]);
   assert.strictEqual(r.killer.name, "Reaper", "a pet's kill is its master's");
 });
+
+test("describe: the card's words", () => {
+  const fmt = n => String(n);
+  let r = run([hit(1000, 20, 1200), hit(3000, 22, 900, 3, "down"), state(3000, "down"),
+    hit(8000, 20, 8412, 2, "kill"), state(8000, "dead")]);
+  assert.deepStrictEqual(R.describe(r, fmt), {
+    headline: "Felled by a Berserker",
+    blow: {lead: "Arc Divider, finishing blow", value: "8412"},
+    sub: "Downed by a Reaper's Ravenous Swarm 5 seconds earlier. 10512 damage in 15 seconds.",
+  });
+  r = run([condi(1000, 22, 500, 736), state(2000, "dead")]);
+  assert.deepStrictEqual(R.describe(r, fmt), {headline: "Felled by bleeding", blow: null,
+    sub: "500 damage in 10 seconds."});
+  r = run([state(2000, "dead")]);
+  assert.strictEqual(R.describe(r, fmt).headline, "Defeated");
+  assert.strictEqual(R.describe(r, fmt).sub, "Nothing hit you that axidps saw.");
+});

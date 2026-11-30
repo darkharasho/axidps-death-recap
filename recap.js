@@ -190,7 +190,23 @@
     };
   }
 
-  const api = {create, article, PROF, BOONS};
+  // The card's words for a recap. `fmt` formats numbers (axidps.fmt in a page).
+  function describe(r, fmt) {
+    const f = fmt || (n => String(n));
+    const secs = ms => Math.max(1, Math.round(ms / 1000));
+    const headline = r.finishedBy === "your fall" ? "Defeated" : `Felled by ${r.finishedBy}`;
+    const blow = r.killer ? {lead: `${r.killer.skill || "A hit"}, finishing blow`, value: f(r.killer.value)} : null;
+    let sub = "";
+    if (r.downer) {
+      const how = r.downer.skill ? `${article(r.downer.name)}'s ${r.downer.skill}` : article(r.downer.name);
+      sub += `Downed by ${how} ${secs(r.downedMs)} seconds earlier. `;
+    }
+    sub += r.total > 0 ? `${f(r.total)} damage in ${secs(r.span.end - r.span.start)} seconds.`
+      : "Nothing hit you that axidps saw.";
+    return {headline, blow, sub};
+  }
+
+  const api = {create, article, describe, PROF, BOONS};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.deathRecap = api;
 })(typeof window !== "undefined" ? window : globalThis);

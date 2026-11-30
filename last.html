@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/_sdk/axidps.js"></script>
+<script src="recap.js"></script>
+<style>
+  body { padding: 8px 10px; width: 320px; box-sizing: border-box; }
+  h1 { font-size: 15px; margin: 0 0 2px; color: var(--bad, #e06060); }
+  .blow { margin: 0 0 2px; }
+  .blow b { color: var(--warn, #f2a03d); }
+  .sub { color: var(--dim); margin: 0 0 8px; }
+  .row { display: grid; grid-template-columns: 1fr auto 36px; gap: 8px; align-items: center; padding: 2px 0; }
+  .row .bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--accent, #c0504d); margin-top: -1px; }
+  .row .bar.c { background: #9a6be0; }
+  .row span:nth-child(2), .row span:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+  .row span:nth-child(3) { color: var(--dim); }
+  h2 { font-size: 11px; color: var(--dim); font-weight: 600; margin: 8px 0 2px; }
+  .m { padding: 1px 0; }
+  .m i { font-style: normal; color: var(--dim); display: inline-block; width: 40px; }
+  .empty { color: var(--dim); }
+</style>
+<div id="out"><p class="empty">No death yet this session.</p></div>
+<script>
+  "use strict";
+  const R = window.deathRecap, CH = "darkharasho.death-recap";
+  const esc = s => axidps.esc(String(s)), fmt = n => axidps.fmt(n);
+
+  function draw(r) {
+    const d = R.describe(r, fmt);
+    const src = r.sources.slice(0, 5).map(s =>
+      `<div class="row"><span>${esc(s.condi ? s.name : s.count > 1 ? `${s.name} ×${s.count}` : s.name)}</span>` +
+      `<span>${esc(fmt(s.value))}</span><span>${Math.round(s.share * 100)}%</span>` +
+      `<div class="bar${s.condi ? " c" : ""}" style="width:${(s.share * 100).toFixed(1)}%"></div></div>`).join("");
+    const mom = r.moments.map(m => `<div class="m"><i>−${(m.t / 1000).toFixed(1)}s</i>${esc(m.text)}</div>`).join("");
+    document.getElementById("out").innerHTML = `<h1>${esc(d.headline)}</h1>` +
+      (d.blow ? `<p class="blow">${esc(d.blow.lead)} <b>${esc(d.blow.value)}</b></p>` : "") +
+      `<p class="sub">${esc(d.sub)}${r.missed ? " Some combat events were missed." : ""}</p>` +
+      (src ? `<h2>Damage by source</h2>${src}` : "") + (mom ? `<h2>Before you went down</h2>${mom}` : "");
+    axidps.window.setStatus(new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}));
+  }
+
+  axidps.on("channel", m => {
+    if (m && m.channel === CH && m.data && m.data.kind === "recap" && m.data.recap) draw(m.data.recap);
+  });
+  axidps.ready(() => { if (axidps.send) axidps.send(CH, {kind: "ask"}); });
+  axidps.on("opened", () => { if (axidps.send) axidps.send(CH, {kind: "ask"}); });
+</script>

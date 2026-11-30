@@ -1,0 +1,23 @@
+{
+  "id": "darkharasho.death-recap",
+  "name": "Death Recap",
+  "version": "0.1.0",
+  "author": "darkharasho",
+  "api": 1,
+  "permissions": ["combat", "game"],
+  "channels": ["darkharasho.death-recap"],
+  "hotkeys": [{"id": "show-last", "name": "Show last death"}],
+  "windows": [
+    {"id": "card", "title": "Death Recap", "entry": "card.html", "popup": true, "open": false,
+     "description": "what killed you, mid-screen when you die",
+     "icon": "x",
+     "settings": [
+       {"key": "before", "type": "number", "label": "Seconds before going down", "min": 5, "max": 20, "step": 1, "default": 10},
+       {"key": "modes", "type": "choice", "label": "Show in", "options": ["All modes", "WvW only", "WvW and PvP"], "default": "All modes"},
+       {"key": "stay", "type": "choice", "label": "Card stays", "options": ["Until respawn", "8 seconds", "15 seconds"], "default": "Until respawn"}
+     ]},
+    {"id": "last", "title": "Last death", "entry": "last.html", "open": false,
+     "description": "your last death recap, to look back at",
+     "icon": "x"}
+  ]
+}
