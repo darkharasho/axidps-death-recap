@@ -169,6 +169,10 @@ test("describe: the card's words", () => {
   r = run([condi(1000, 22, 500, 736), state(2000, "dead")]);
   assert.deepStrictEqual(R.describe(r, fmt), {headline: "Felled by bleeding", blow: null,
     sub: "500 damage in 10 seconds."});
+  // A stomp: the finisher does no damage, so no number and no "Generic Kill".
+  r = run([hit(1000, 22, 900, 3, "down"), state(1000, "down"), hit(4000, 20, 0, 2, "kill"), state(4000, "dead")]);
+  assert.strictEqual(R.describe(r, fmt).headline, "Felled by a Berserker");
+  assert.deepStrictEqual(R.describe(r, fmt).blow, {value: "", lead: "Finished off while downed"});
   r = run([state(2000, "dead")]);
   assert.strictEqual(R.describe(r, fmt).headline, "Defeated");
   assert.strictEqual(R.describe(r, fmt).sub, "Nothing hit you that axidps saw.");

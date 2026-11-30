@@ -33,7 +33,7 @@ jobs:
         run: node --test
 
       - name: Zip the plugin
-        run: zip -X -q -r death-recap.zip axidps-plugin.json README.md LICENSE card.html card.js last.html recap.js fonts
+        run: zip -X -q -r death-recap.zip axidps-plugin.json README.md LICENSE card.html card.js last.html recap.js band.png fonts
 
       - name: Attach it to the release
         env:

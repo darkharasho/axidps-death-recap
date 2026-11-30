@@ -1,0 +1,12 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent;overflow:hidden}svg{display:block;width:2200px;height:460px}</style></head><body>
+<svg viewBox="0 0 1200 230" preserveAspectRatio="none">
+<defs>
+<filter id="rough" x="-5%" y="-30%" width="110%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="4" seed="7"/><feDisplacementMap in="SourceGraphic" scale="34"/></filter>
+<linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#3a0d12" stop-opacity="0"/><stop offset=".18" stop-color="#5a1219" stop-opacity=".92"/><stop offset=".6" stop-color="#7a161f" stop-opacity=".95"/><stop offset=".9" stop-color="#3a0d12" stop-opacity=".85"/><stop offset="1" stop-color="#3a0d12" stop-opacity="0"/></linearGradient>
+<linearGradient id="fx" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="230"><rect width="1200" height="230" fill="url(#fx)"/></mask>
+</defs>
+<g mask="url(#m)">
+<path filter="url(#rough)" fill="url(#g)" d="M0,52 C300,36 800,28 1200,44 L1200,194 C800,206 350,212 0,188 Z"/>
+<path filter="url(#rough)" fill="#b3202a" opacity=".55" d="M120,180 C400,172 800,166 1110,176 L1110,186 C800,180 400,186 120,192 Z"/>
+</g></svg></body></html>
