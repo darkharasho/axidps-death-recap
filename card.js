@@ -157,10 +157,8 @@
     clearTimeout(flushTimer);
     if (tracker.pending()) flushTimer = setTimeout(() => recapped(tracker.flush()), 700);
   });
-  axidps.on("popup", p => {
-    popupOn = !(p && p.on === false);
-    if (p && !p.shown && showing && popupUsable()) { showing = false; forDeath = false; }
-  });
+  // The host hides a pop-up on its own only when the page loads, so only the switch matters here.
+  axidps.on("popup", p => { popupOn = !(p && p.on === false); });
   axidps.on("hotkey", h => {
     if (!h || h.id !== "show-last") return;
     const r = tracker.last();
