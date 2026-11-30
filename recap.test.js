@@ -23,15 +23,15 @@ function run(events, opts = {}) {
   const tr = R.create(Object.assign({before: 10}, opts));
   let out = null;
   for (const e of events) { const r = tr.push(batch([e])); if (r) out = r; }
-  return out;
+  return tr.flush() || out;
 }
 
 test("normal_death", () => {
   const r = run([hit(1000, 20, 1200), hit(2000, 22, 3000, 3), hit(3000, 22, 900, 3, "down"),
     state(3000, "down"), hit(8000, 20, 8412, 2, "kill"), state(8000, "dead")]);
   assert.ok(r);
-  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Arc Divider", value: 8412});
-  assert.deepStrictEqual(r.downer, {name: "Reaper", skill: "Ravenous Swarm", value: 900});
+  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Arc Divider", value: 8412, player: true});
+  assert.deepStrictEqual(r.downer, {name: "Reaper", skill: "Ravenous Swarm", value: 900, player: true});
   assert.strictEqual(r.finishedBy, "a Berserker");
   assert.strictEqual(r.downedMs, 5000);
   assert.strictEqual(r.total, 1200 + 3000 + 900 + 8412);
@@ -53,7 +53,8 @@ test("rally_shows_no_card", () => {
   assert.strictEqual(tr.state(), "down");
   assert.strictEqual(tr.push(batch([state(4000, "up")])), null);
   assert.strictEqual(tr.state(), "up");
-  const r = tr.push(batch([hit(29000, 20, 100, 2, "kill"), state(30000, "dead")]));
+  assert.strictEqual(tr.push(batch([hit(29000, 20, 100, 2, "kill"), state(30000, "dead")])), null, "built a moment later");
+  const r = tr.flush();
   assert.deepStrictEqual(r.span, {start: 20000, down: null, end: 30000}, "the old down is forgotten");
 });
 
@@ -85,7 +86,7 @@ test("no_killer_headline", () => {
   assert.strictEqual(r.killer, null);
   assert.strictEqual(r.finishedBy, "your fall");
   r = run([hit(1500, 21, 300), hit(1900, 20, 700), state(2000, "dead")]);
-  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Greatsword Swing", value: 700});
+  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Greatsword Swing", value: 700, player: true});
   assert.strictEqual(r.finishedBy, "a Berserker");
 });
 
@@ -119,10 +120,11 @@ test("noheal_moment", () => {
 
 test("second_death_replaces", () => {
   const tr = R.create({before: 10});
-  const a = tr.push(batch([hit(1000, 20, 100, 2, "kill"), state(1000, "dead")]));
+  tr.push(batch([hit(1000, 20, 100, 2, "kill"), state(1000, "dead")]));
   assert.strictEqual(tr.state(), "dead");
-  tr.push(batch([state(5000, "up")]));
-  const b = tr.push(batch([hit(9000, 22, 200, 3, "kill"), state(9000, "dead")]));
+  const a = tr.push(batch([state(5000, "up")]));
+  tr.push(batch([hit(9000, 22, 200, 3, "kill"), state(9000, "dead")]));
+  const b = tr.flush();
   assert.ok(a && b && b !== a);
   assert.strictEqual(b.killer.name, "Reaper");
   assert.strictEqual(tr.last(), b);
@@ -131,12 +133,12 @@ test("second_death_replaces", () => {
 test("missed_flag", () => {
   const tr = R.create({before: 10});
   tr.push(batch([hit(1000, 20, 100)], 3));
-  const r = tr.push(batch([hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]));
-  assert.strictEqual(r.missed, true);
+  tr.push(batch([hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]));
+  assert.strictEqual(tr.flush().missed, true);
   const tr2 = R.create({before: 10});
   tr2.push(batch([hit(1000, 20, 100)], 3));
-  const r2 = tr2.push(batch([hit(30000, 20, 100, 2, "kill"), state(30000, "dead")]));
-  assert.strictEqual(r2.missed, false, "missed long before the span");
+  tr2.push(batch([hit(30000, 20, 100, 2, "kill"), state(30000, "dead")]));
+  assert.strictEqual(tr2.flush().missed, false, "missed long before the span");
 });
 
 test("buffer_keeps_long_downed", () => {
@@ -170,4 +172,35 @@ test("describe: the card's words", () => {
   r = run([state(2000, "dead")]);
   assert.strictEqual(R.describe(r, fmt).headline, "Defeated");
   assert.strictEqual(R.describe(r, fmt).sub, "Nothing hit you that axidps saw.");
+});
+
+test("late_kill: the killing blow after the dead event still counts", () => {
+  const tr = R.create({before: 10});
+  assert.strictEqual(tr.push(batch([hit(1000, 22, 500), state(2000, "dead")])), null);
+  assert.ok(tr.pending());
+  const r = tr.push(batch([hit(2000, 20, 8412, 2, "kill")]));
+  assert.ok(r, "built when the next batch comes");
+  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Arc Divider", value: 8412, player: true});
+  assert.ok(!tr.pending());
+});
+
+test("self_and_world_kills", () => {
+  SKILLS[9] = "Falling Damage";
+  let r = run([ev(1000, "strike", 1, 1, {skill: 9, value: 9000, result: "kill"}), state(1000, "dead")]);
+  assert.strictEqual(r.killer.player, false);
+  assert.strictEqual(r.finishedBy, "falling damage");
+  r = run([ev(1000, "strike", 0, 1, {skill: 9, value: 9000, result: "kill"}), state(1000, "dead")]);
+  assert.strictEqual(r.finishedBy, "falling damage");
+  AGENTS[40] = {kind: "npc", species: 2, name: "Veteran Guard"};
+  r = run([hit(1000, 40, 3000, 1, "kill"), state(1000, "dead")]);
+  assert.deepStrictEqual([r.killer.name, r.killer.player, r.finishedBy], ["Veteran Guard", false, "a Veteran Guard"]);
+});
+
+test("core_restart_resets", () => {
+  const tr = R.create({before: 10});
+  tr.push(batch([hit(900000, 20, 100)]));
+  tr.push(batch([hit(1000, 22, 400), hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]));
+  const r = tr.flush();
+  assert.deepStrictEqual(r.span, {start: -8000, down: null, end: 2000});
+  assert.strictEqual(r.total, 500, "the old session's hit is gone, the new ones are kept");
 });

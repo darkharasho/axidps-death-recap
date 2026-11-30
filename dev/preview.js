@@ -18,6 +18,7 @@ const evs = [e(1000, "strike", 20, {skill: 1, value: 400, result: "normal"}), e(
 const tr = R.create({before: 10});
 let rec = null;
 for (const x of evs) rec = tr.push({events: [x], agents: AG, skills: SK, missed: 0}) || rec;
+rec = tr.flush() || rec;
 const dir = path.join(__dirname, "..");
 let html = fs.readFileSync(path.join(dir, "card.html"), "utf8");
 const stub = `<script>window.axidps = {window: {show() {}, hide() {}, toggle() {}}, on() {}, ready(f) { f(); },

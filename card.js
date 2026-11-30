@@ -4,6 +4,7 @@
 (function () {
   const R = window.deathRecap;
   const CH = "darkharasho.death-recap";
+  const PLUGIN = "darkharasho.death-recap";
   const W = 1100, H = 420;
   const $ = id => document.getElementById(id);
   const esc = s => (axidps.esc ? axidps.esc(String(s)) : String(s));
@@ -13,6 +14,9 @@
   let settings = {before: 10, modes: "All modes", stay: "Until respawn"};
   let game = null;
   let showing = false;
+  let forDeath = false;      // the card on screen is for a death (not brought back by the hotkey)
+  let popupOn = true;        // the player allows the pop-up (Windows tab)
+  let flushTimer = 0;
   let stayTimer = 0, outTimer = 0;
   const tracker = R.create({before: settings.before});
 
@@ -42,7 +46,8 @@
       off += s.share * C;
     });
     const name = r.killer ? r.killer.name : (r.sources[0] && !r.sources[0].condi ? r.sources[0].name : "");
-    const icon = name && axidps.specIcon ? axidps.specIcon(name) : "";
+    // Only another player has a spec icon; an NPC or the world gets its initial.
+    const icon = r.killer && r.killer.player && axidps.specIcon ? axidps.specIcon(name) : "";
     return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="62" fill="#120709" stroke="#ecdfc6" stroke-width="3"/>${arcs}</svg>` +
       (icon ? `<img src="${esc(icon)}" alt="">` : `<div class="glyph">${esc((name || "?").charAt(0))}</div>`);
   }
@@ -96,7 +101,9 @@
     const m = /^(\d+) seconds$/.exec(settings.stay || "");
     return m ? Number(m[1]) * 1000 : 0;
   }
-  function show(r) {
+  // The pop-up can't show (an older axidps, or switched off): the Last death window instead.
+  const popupUsable = () => canPop && popupOn;
+  function show(r, death) {
     clearTimeout(stayTimer); clearTimeout(outTimer);
     fit();
     draw(r);
@@ -105,14 +112,16 @@
     void st.offsetWidth; // restart the sweep
     st.classList.add("in");
     showing = true;
-    if (canPop) axidps.window.show();
-    else if (axidps.toast) axidps.toast(R.describe(r, fmt).headline, "bad");
+    forDeath = !!death;
+    if (popupUsable()) axidps.window.show();
+    else if (death && axidps.toast) axidps.toast(R.describe(r, fmt).headline, "bad");
     const ms = stayMs();
     if (ms) stayTimer = setTimeout(clear, ms);
   }
   function clear() {
     if (!showing) return;
     showing = false;
+    forDeath = false;
     clearTimeout(stayTimer);
     const st = $("stage");
     st.classList.remove("in");
@@ -134,23 +143,35 @@
     if (showing && g && g.in_world === false) clear();
     fit();
   });
+  function recapped(r) {
+    if (!r) return;
+    share(r);
+    if (modeOk()) show(r, true);
+  }
   axidps.on("combat", batch => {
-    const r = tracker.push(batch);
-    if (r) {
-      share(r);
-      if (modeOk()) show(r);
-    } else if (showing && tracker.state() === "up") clear();
+    const before = tracker.state();
+    recapped(tracker.push(batch));
+    // Back up after the death this card is for: it clears. A card the hotkey brought back stays.
+    if (showing && forDeath && before === "dead" && tracker.state() === "up") clear();
+    // A death waits a moment for its killing blow; if no batch comes, build it anyway.
+    clearTimeout(flushTimer);
+    if (tracker.pending()) flushTimer = setTimeout(() => recapped(tracker.flush()), 700);
+  });
+  axidps.on("popup", p => {
+    popupOn = !(p && p.on === false);
+    if (p && !p.shown && showing && popupUsable()) { showing = false; forDeath = false; }
   });
   axidps.on("hotkey", h => {
     if (!h || h.id !== "show-last") return;
     const r = tracker.last();
-    if (!canPop) { if (typeof axidps.window.toggle === "function") axidps.window.toggle("last"); return; }
+    if (!popupUsable()) { if (typeof axidps.window.toggle === "function") axidps.window.toggle("last"); return; }
     if (showing) clear();
-    else if (r) show(r);
+    else if (r) show(r, false);
     else if (axidps.toast) axidps.toast("No death yet this session.");
   });
   axidps.on("channel", m => {
-    if (m && m.channel === CH && m.data && m.data.kind === "ask") share(tracker.last());
+    // Only this plugin's own Last death window may ask.
+    if (m && m.channel === CH && m.from === PLUGIN && m.data && m.data.kind === "ask") share(tracker.last());
   });
   axidps.ready(() => {
     if (!(axidps.events || []).includes("combat")) {

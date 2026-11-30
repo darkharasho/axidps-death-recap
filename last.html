@@ -39,7 +39,8 @@
   }
 
   axidps.on("channel", m => {
-    if (m && m.channel === CH && m.data && m.data.kind === "recap" && m.data.recap) draw(m.data.recap);
+    // Only this plugin's own card sends recaps.
+    if (m && m.channel === CH && m.from === CH && m.data && m.data.kind === "recap" && m.data.recap) draw(m.data.recap);
   });
   axidps.ready(() => { if (axidps.send) axidps.send(CH, {kind: "ask"}); });
   axidps.on("opened", () => { if (axidps.send) axidps.send(CH, {kind: "ask"}); });

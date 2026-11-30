@@ -12,6 +12,10 @@
   const MAX_MOMENTS = 4;
   const NOHEAL_MS = 4000;
   const FINISH_MS = 2000;
+  // A killing blow can arrive just after the "dead" event: the recap waits for it this long.
+  const LATE_KILL_MS = 1000;
+  // Core restarted (its clock went back this far): start over.
+  const RESTART_MS = 60000;
 
   const article = name => (/^[aeiou]/i.test(name) ? "an " : "a ") + name;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -27,14 +31,25 @@
     let lastT = 0;
     let missedAt = null;   // core time of the latest batch that lost events
     let latest = null;
+    let pendingDead = null; // the time of a death whose recap waits for the next batch
 
+    const ownerAgent = id => {
+      const a = agents.get(id);
+      return a && a.master != null && agents.has(a.master) ? agents.get(a.master) : a;
+    };
     function nameOf(id) {
-      let a = agents.get(id);
-      if (a && a.master != null && agents.has(a.master)) a = agents.get(a.master);
+      const a = ownerAgent(id);
       if (!a) return "Unknown";
       if (a.kind === "player" || a.kind === "squad") return a.spec || PROF[a.prof] || "Unknown";
       return a.name || "Unknown";
     }
+    // Another player (or their pet): named by spec, with a spec icon.
+    function isPlayer(id) {
+      const a = ownerAgent(id);
+      return !!a && (a.kind === "player" || a.kind === "squad") && !a.me;
+    }
+    // Your own hits on yourself, and hits from nobody: the world (falling, drowning).
+    const fromWorld = id => id === 0 || id === me || !agents.has(id);
     // The agent a hit counts for: a pet's master.
     function ownerOf(id) {
       const a = agents.get(id);
@@ -53,17 +68,24 @@
     }
 
     function prune() {
-      const from = tDown != null ? tDown - beforeMs : lastT - beforeMs - 1000;
+      const from = (tDown != null ? tDown : pendingDead != null ? pendingDead : lastT) - beforeMs - 1000;
       if (buf.length && buf[0].t < from) buf = buf.filter(e => e.t >= from);
     }
 
     function build(tDead) {
       const start = (tDown != null ? tDown : tDead) - beforeMs;
-      const evs = buf.filter(e => e.t >= start && e.t <= tDead);
+      const evs = buf.filter(e => e.t >= start && (e.t <= tDead ||
+        (e.type === "strike" && e.result === "kill" && e.t <= tDead + LATE_KILL_MS)));
       const strikes = evs.filter(e => e.type === "strike" && e.value > 0);
       const condis = evs.filter(e => e.type === "condi");
       const total = strikes.reduce((n, e) => n + e.value, 0) + condis.reduce((n, e) => n + e.value, 0);
-      const blow = e => e ? {name: nameOf(e.src), skill: skillOf(e.skill), value: e.value} : null;
+      const blow = e => {
+        if (!e) return null;
+        if (fromWorld(e.src)) return {name: skillOf(e.skill) || "your fall", skill: skillOf(e.skill), value: e.value, player: false};
+        return {name: nameOf(e.src), skill: skillOf(e.skill), value: e.value, player: isPlayer(e.src)};
+      };
+      // "a Berserker", "a Veteran Guard", or the world's own cause ("falling damage").
+      const phrase = (b, src) => fromWorld(src) ? (b.skill ? b.skill.toLowerCase() : "your fall") : article(b.name);
       const lastOf = res => [...evs].reverse().find(e => e.type === "strike" && e.result === res) || null;
       let killer = blow(lastOf("kill"));
       const downer = tDown != null ? blow(lastOf("down")) : null;
@@ -80,7 +102,8 @@
       };
 
       let finishedBy;
-      if (killer) finishedBy = article(killer.name);
+      const killEv = lastOf("kill");
+      if (killer) finishedBy = phrase(killer, killEv.src);
       else {
         // No killing blow seen: the largest source in the last two seconds.
         const near = evs.filter(e => e.t >= tDead - FINISH_MS);
@@ -96,7 +119,7 @@
         const condiSum = condiNear.reduce((n, e) => n + e.value, 0);
         if (top && top[1].value >= condiSum) {
           killer = blow(top[1].best);
-          finishedBy = article(top[0]);
+          finishedBy = phrase(killer, top[1].best.src);
         } else if (condiSum > 0) {
           const by2 = new Map();
           for (const e of condiNear) by2.set(e.skill, (by2.get(e.skill) || 0) + e.value);
@@ -166,24 +189,41 @@
         const events = Array.isArray(batch.events) ? batch.events : [];
         if (batch.missed > 0) missedAt = events.length ? events[0].t : lastT;
         let out = null;
+        // A death from an earlier batch: this batch may hold its killing blow.
+        const waiting = pendingDead;
         for (const e of events) {
-          if (typeof e.t === "number") lastT = Math.max(lastT, e.t);
+          if (typeof e.t === "number") {
+            if (e.t < lastT - RESTART_MS) { buf = []; tDown = null; pendingDead = null; st = "up"; lastT = e.t; }
+            lastT = Math.max(lastT, e.t);
+          }
           if (me == null || !keep(e)) continue;
           if (e.type === "state") {
             if (e.state === "down") { tDown = e.t; st = "down"; }
-            else if (e.state === "up") { tDown = null; st = "up"; }
-            else if (e.state === "dead") {
+            else if (e.state === "up") {
+              if (pendingDead != null) out = this.flush();
+              tDown = null; st = "up";
+            } else if (e.state === "dead") {
+              if (pendingDead != null) out = this.flush();
               st = "dead";
-              out = latest = build(e.t);
-              tDown = null;
+              pendingDead = e.t;
             }
             continue;
           }
           buf.push(e);
         }
+        if (waiting != null && pendingDead === waiting) out = this.flush();
         prune();
         return out;
       },
+      // Build a waiting death's recap now (the page calls this when no batch came for a moment).
+      flush() {
+        if (pendingDead == null) return null;
+        const r = latest = build(pendingDead);
+        pendingDead = null;
+        tDown = null;
+        return r;
+      },
+      pending: () => pendingDead != null,
       state: () => st,
       last: () => latest,
       setBefore(s) { beforeMs = Math.max(1, Number(s) || 10) * 1000; },
@@ -195,7 +235,8 @@
     const f = fmt || (n => String(n));
     const secs = ms => Math.max(1, Math.round(ms / 1000));
     const headline = r.finishedBy === "your fall" ? "Defeated" : `Felled by ${r.finishedBy}`;
-    const blow = r.killer ? {lead: `${r.killer.skill || "A hit"}, finishing blow`, value: f(r.killer.value)} : null;
+    const blow = !r.killer ? null : {value: f(r.killer.value),
+      lead: r.killer.skill && r.killer.skill !== r.killer.name ? `${r.killer.skill}, finishing blow` : "Finishing blow"};
     let sub = "";
     if (r.downer) {
       const how = r.downer.skill ? `${article(r.downer.name)}'s ${r.downer.skill}` : article(r.downer.name);
