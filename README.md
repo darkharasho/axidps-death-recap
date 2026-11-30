@@ -44,10 +44,10 @@ own channel (`darkharasho.death-recap`) so the Last death window can show it.
 
 ## Needs
 
-- axidps 1.0.11 or later for the centred card. On an older axidps, or with the card switched
+- axidps 1.0.12 or later for the centred card. On an older axidps, or with the card switched
   off in the hub's Windows tab, you get a notice when you die instead, and the Last death window
   (and the hotkey) shows the recap.
-- Clicks passing through the card need the axidps DLL from 1.0.11 or later.
+- Clicks passing through the card need the axidps DLL from 1.0.12 or later.
 
 ## Fonts
 
