@@ -1,0 +1,156 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const R = require("./recap.js");
+
+// Agents: you (1), enemies by spec, a pet of the Reaper 22.
+const AGENTS = {
+  1: {kind: "squad", name: "You", account: ":you.1", prof: 1, elite: 62, spec: "Firebrand", group: 1, me: true},
+  20: {kind: "player", team: 5, prof: 2, elite: 18, spec: "Berserker"},
+  21: {kind: "player", team: 5, prof: 2, elite: 61, spec: "Spellbreaker"},
+  22: {kind: "player", team: 5, prof: 8, elite: 34, spec: "Reaper"},
+  23: {kind: "player", team: 5, prof: 8, elite: 34, spec: "Reaper"},
+  30: {kind: "npc", species: 1, name: "Jagged Horror", master: 22},
+};
+const SKILLS = {1: "Greatsword Swing", 2: "Arc Divider", 3: "Ravenous Swarm", 4: "Disrupting Stab",
+  736: "Bleeding", 737: "Burning", 1122: "Stability", 743: "Aegis", 718: "Regeneration"};
+let seq = 0;
+const ev = (t, type, src, dst, extra) => Object.assign({seq: ++seq, t, type, src, dst}, extra);
+const hit = (t, src, value, skill = 1, result = "normal") => ev(t, "strike", src, 1, {skill, value, result});
+const condi = (t, src, value, skill = 736) => ev(t, "condi", src, 1, {skill, value, barrier: 0});
+const state = (t, s) => ev(t, "state", 1, 0, {state: s});
+const batch = (events, missed = 0) => ({events, agents: AGENTS, skills: SKILLS, missed});
+function run(events, opts = {}) {
+  const tr = R.create(Object.assign({before: 10}, opts));
+  let out = null;
+  for (const e of events) { const r = tr.push(batch([e])); if (r) out = r; }
+  return out;
+}
+
+test("normal_death", () => {
+  const r = run([hit(1000, 20, 1200), hit(2000, 22, 3000, 3), hit(3000, 22, 900, 3, "down"),
+    state(3000, "down"), hit(8000, 20, 8412, 2, "kill"), state(8000, "dead")]);
+  assert.ok(r);
+  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Arc Divider", value: 8412});
+  assert.deepStrictEqual(r.downer, {name: "Reaper", skill: "Ravenous Swarm", value: 900});
+  assert.strictEqual(r.finishedBy, "a Berserker");
+  assert.strictEqual(r.downedMs, 5000);
+  assert.strictEqual(r.total, 1200 + 3000 + 900 + 8412);
+  assert.deepStrictEqual(r.span, {start: -7000, down: 3000, end: 8000});
+  assert.strictEqual(r.buckets.length, 15);
+  assert.ok(r.buckets.at(-1).downed && !r.buckets[0].downed);
+});
+
+test("death_without_down", () => {
+  const r = run([hit(19000, 20, 5000), hit(20000, 20, 9000, 2, "kill"), state(20000, "dead")]);
+  assert.deepStrictEqual(r.span, {start: 10000, down: null, end: 20000});
+  assert.strictEqual(r.downer, null);
+  assert.strictEqual(r.downedMs, 0);
+});
+
+test("rally_shows_no_card", () => {
+  const tr = R.create({before: 10});
+  assert.strictEqual(tr.push(batch([state(1000, "down")])), null);
+  assert.strictEqual(tr.state(), "down");
+  assert.strictEqual(tr.push(batch([state(4000, "up")])), null);
+  assert.strictEqual(tr.state(), "up");
+  const r = tr.push(batch([hit(29000, 20, 100, 2, "kill"), state(30000, "dead")]));
+  assert.deepStrictEqual(r.span, {start: 20000, down: null, end: 30000}, "the old down is forgotten");
+});
+
+test("pets_count_for_master", () => {
+  const r = run([hit(1000, 30, 500), hit(1500, 22, 500), hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]);
+  const reaper = r.sources.find(s => s.name === "Reaper");
+  assert.strictEqual(reaper.value, 1000);
+  assert.strictEqual(reaper.count, 1);
+});
+
+test("groups_by_spec_counts_agents", () => {
+  const r = run([hit(1000, 22, 4000), hit(1100, 23, 2920), hit(2000, 20, 5010, 2, "kill"), state(2000, "dead")]);
+  assert.deepStrictEqual(r.sources.map(s => [s.name, s.count, s.value]), [["Reaper", 2, 6920], ["Berserker", 1, 5010]]);
+  assert.ok(Math.abs(r.sources[0].share - 6920 / 11930) < 1e-9);
+});
+
+test("condi_row", () => {
+  const r = run([condi(1000, 22, 1500, 737), condi(1500, 22, 770, 736), condi(1600, 22, 100, 736),
+    hit(2000, 20, 5000, 2, "kill"), state(2000, "dead")]);
+  const c = r.sources.find(s => s.condi);
+  assert.deepStrictEqual([c.name, c.value, c.count], ["Burning, bleeding", 2370, 1]);
+});
+
+test("no_killer_headline", () => {
+  let r = run([condi(1000, 22, 500, 736), condi(1900, 22, 700, 736), state(2000, "dead")]);
+  assert.strictEqual(r.killer, null);
+  assert.strictEqual(r.finishedBy, "bleeding");
+  r = run([state(2000, "dead")]);
+  assert.strictEqual(r.killer, null);
+  assert.strictEqual(r.finishedBy, "your fall");
+  r = run([hit(1500, 21, 300), hit(1900, 20, 700), state(2000, "dead")]);
+  assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Greatsword Swing", value: 700});
+  assert.strictEqual(r.finishedBy, "a Berserker");
+});
+
+test("strip_moment", () => {
+  const strip = (t, skill) => ev(t, "buff_end", 21, 1, {skill});
+  const r = run([strip(1000, 718), strip(1100, 718), strip(1200, 718), hit(1300, 21, 10, 4, "cc"),
+    strip(1400, 1122), strip(1500, 743), hit(3000, 20, 9000, 2, "kill"), state(3000, "dead")]);
+  assert.ok(r.moments.length <= 4);
+  const texts = r.moments.map(m => m.text);
+  assert.ok(texts.includes("stability stripped by a Spellbreaker"), texts.join("|"));
+  assert.ok(texts.includes("aegis stripped by a Spellbreaker"), texts.join("|"));
+  assert.ok(r.moments.some(m => m.kind === "cc"));
+  // In time order, each with its place on the strip.
+  for (let i = 1; i < r.moments.length; i++) assert.ok(r.moments[i].pos >= r.moments[i - 1].pos);
+  assert.strictEqual(r.moments.find(m => m.text.startsWith("stability")).t, 1600);
+  // A boon running out (src 0) or one you removed yourself isn't a strip.
+  const r2 = run([ev(1000, "buff_end", 0, 1, {skill: 1122}), ev(1100, "buff_end", 1, 1, {skill: 1122}),
+    hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]);
+  assert.strictEqual(r2.moments.filter(m => m.kind === "strip").length, 0);
+});
+
+test("noheal_moment", () => {
+  const heal = t => ev(t, "heal", 22, 1, {skill: 1, value: 300, barrier: 0});
+  let r = run([heal(1000), hit(2000, 20, 100), hit(7000, 22, 100, 3, "down"), state(7000, "down"),
+    hit(9000, 20, 100, 2, "kill"), state(9000, "dead")]);
+  assert.ok(r.moments.some(m => m.kind === "noheal" && m.text === "no heals for 6 seconds"), JSON.stringify(r.moments));
+  r = run([heal(1000), heal(3000), heal(5000), hit(6000, 22, 100, 3, "down"), state(6000, "down"),
+    hit(9000, 20, 100, 2, "kill"), state(9000, "dead")]);
+  assert.ok(!r.moments.some(m => m.kind === "noheal"));
+});
+
+test("second_death_replaces", () => {
+  const tr = R.create({before: 10});
+  const a = tr.push(batch([hit(1000, 20, 100, 2, "kill"), state(1000, "dead")]));
+  assert.strictEqual(tr.state(), "dead");
+  tr.push(batch([state(5000, "up")]));
+  const b = tr.push(batch([hit(9000, 22, 200, 3, "kill"), state(9000, "dead")]));
+  assert.ok(a && b && b !== a);
+  assert.strictEqual(b.killer.name, "Reaper");
+  assert.strictEqual(tr.last(), b);
+});
+
+test("missed_flag", () => {
+  const tr = R.create({before: 10});
+  tr.push(batch([hit(1000, 20, 100)], 3));
+  const r = tr.push(batch([hit(2000, 20, 100, 2, "kill"), state(2000, "dead")]));
+  assert.strictEqual(r.missed, true);
+  const tr2 = R.create({before: 10});
+  tr2.push(batch([hit(1000, 20, 100)], 3));
+  const r2 = tr2.push(batch([hit(30000, 20, 100, 2, "kill"), state(30000, "dead")]));
+  assert.strictEqual(r2.missed, false, "missed long before the span");
+});
+
+test("buffer_keeps_long_downed", () => {
+  const evs = [hit(1000, 22, 777), hit(10000, 22, 50, 3, "down"), state(10000, "down")];
+  for (let t = 11000; t < 35000; t += 1000) evs.push(hit(t, 20, 10));
+  evs.push(hit(35000, 20, 100, 2, "kill"), state(35000, "dead"));
+  const r = run(evs);
+  assert.strictEqual(r.span.start, 0);
+  assert.ok(r.sources.find(s => s.name === "Reaper").value >= 777, "hits from before the down are kept");
+});
+
+test("article and names", () => {
+  assert.strictEqual(R.article("Elementalist"), "an Elementalist");
+  assert.strictEqual(R.article("Reaper"), "a Reaper");
+  const r = run([hit(1000, 30, 100, 1, "kill"), state(1000, "dead")]);
+  assert.strictEqual(r.killer.name, "Reaper", "a pet's kill is its master's");
+});
