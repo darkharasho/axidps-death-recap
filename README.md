@@ -3,6 +3,8 @@
 An [axidps](https://github.com/darkharasho/axidps) plugin that shows what killed you. When you die,
 a card appears above the middle of the screen.
 
+![The death recap card: felled by a Berserker, the last 16 seconds as bars, and the damage share by specialization](media/card.png)
+
 ## What it does
 
 - **The card** appears when you're fully dead, not just downed. It shows:
