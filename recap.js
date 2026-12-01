@@ -129,14 +129,14 @@
       const downer = fall ? null : blow(downEv);
 
       // Condition damage: one row, named by its two largest conditions.
-      const condiRow = () => {
-        if (!condis.length) return null;
+      const condiRow = list => {
+        if (!list.length) return null;
         const by = new Map();
-        for (const e of condis) by.set(e.skill, (by.get(e.skill) || 0) + e.value);
+        for (const e of list) by.set(e.skill, (by.get(e.skill) || 0) + e.value);
         const names = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
           .map(([id]) => skillOf(id).toLowerCase() || "conditions");
-        const value = condis.reduce((n, e) => n + e.value, 0);
-        return {name: cap(names.join(", ")), value, count: new Set(condis.map(e => ownerOf(e.src))).size, condi: true};
+        const value = list.reduce((n, e) => n + e.value, 0);
+        return {name: cap(names.join(", ")), value, count: new Set(list.map(e => ownerOf(e.src))).size, condi: true};
       };
 
       let finishedBy;
@@ -189,19 +189,24 @@
         if (credit) finishedBy = article(credit.name);
       }
 
-      // Damage by source: strikes by spec (distinct agents counted), conditions as one row.
+      // Damage by source: strikes by spec (distinct agents counted), conditions as one row. Like
+      // the headline, only the lead-up to the down counts (unless nothing hit you before it), so
+      // the shares agree with who the card says felled you.
+      const cut = tDown != null && strikes.concat(condis).some(e => e.t <= tDown) ? tDown : Infinity;
+      const leadStrikes = strikes.filter(e => e.t <= cut), leadCondis = condis.filter(e => e.t <= cut);
+      const leadTotal = leadStrikes.concat(leadCondis).reduce((n, e) => n + e.value, 0);
       const bySrc = new Map();
-      for (const e of strikes) {
+      for (const e of leadStrikes) {
         const k = nameOf(e.src), v = bySrc.get(k) || {name: k, value: 0, ids: new Set(), condi: false};
         v.value += e.value;
         v.ids.add(ownerOf(e.src));
         bySrc.set(k, v);
       }
       const sources = [...bySrc.values()].map(v => ({name: v.name, value: v.value, count: v.ids.size, condi: false}));
-      const cr = condiRow();
+      const cr = condiRow(leadCondis);
       if (cr) sources.push(cr);
       sources.sort((a, b) => b.value - a.value);
-      for (const s of sources) s.share = total > 0 ? s.value / total : 0;
+      for (const s of sources) s.share = leadTotal > 0 ? s.value / leadTotal : 0;
 
       // Per-second damage.
       const n = Math.max(1, Math.ceil((tDead - start) / 1000));

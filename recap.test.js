@@ -184,6 +184,11 @@ test("credit: the lead-up to the down counts, not what hit you while downed", ()
   assert.strictEqual(r.credit.name, "Spellbreaker");
   assert.strictEqual(R.describe(r, String).headline, "Felled by a Spellbreaker");
   assert.deepStrictEqual(R.describe(r, String).blow, {value: "", lead: "Bled out while downed"});
+  // The shares cover the same lead-up, so the top one is the headline's; the total is still everything.
+  assert.strictEqual(r.sources[0].name, "Spellbreaker");
+  assert.ok(!r.sources.some(x => x.name === "Reaper" || x.condi), "nothing from after the down");
+  assert.strictEqual(Math.round(r.sources[0].share * 4700), 3900);
+  assert.strictEqual(r.total, 17700);
   // Stomped by the Reaper instead: still the Spellbreaker's, and the Reaper is named as the finisher.
   const s = run([hit(1000, 21, 3000), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
     hit(4000, 22, 9000, 3), hit(6000, 22, 0, 3, "kill"), state(6000, "dead")]);
