@@ -16,6 +16,15 @@
   const LATE_KILL_MS = 1000;
   // Core restarted (its clock went back this far): start over.
   const RESTART_MS = 60000;
+  // A down or death with no killer and no skill: arcdps (and axidps) name it skill 23288,
+  // "Generic Kill". With nobody else hitting you just before, that's a fall.
+  const NO_SKILL = 23288;
+  // A fall's card is a bit mean about it; picked by the death's time so every window agrees.
+  const FALL_HEADLINES = ["Felled by gravity", "The ground won", "Gravity: 1, you: 0", "Forgot to glide",
+    "Floor is undefeated"];
+  const FALL_LINES = ["Nobody pushed you. axidps checked.", "A short trip and a sudden stop.",
+    "The floor did all the damage. It usually does.", "Next time, try landing.",
+    "Bold of you to assume you could fly."];
 
   const article = name => (/^[aeiou]/i.test(name) ? "an " : "a ") + name;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -87,8 +96,19 @@
       // "a Berserker", "a Veteran Guard", or the world's own cause ("falling damage").
       const phrase = (b, src) => fromWorld(src) ? (b.skill ? b.skill.toLowerCase() : "your fall") : article(b.name);
       const lastOf = res => [...evs].reverse().find(e => e.type === "strike" && e.result === res) || null;
-      let killer = blow(lastOf("kill"));
-      const downer = tDown != null ? blow(lastOf("down")) : null;
+      // "Generic Kill" from nobody isn't a blow worth naming: a fall, or bleeding out while downed.
+      const generic = e => !!e && fromWorld(e.src) && e.skill === NO_SKILL;
+      const rawKill = lastOf("kill"), rawDown = tDown != null ? lastOf("down") : null;
+      const killEv = generic(rawKill) ? null : rawKill;
+      const downEv = generic(rawDown) ? null : rawDown;
+      // A fall: the down (or death) came from nowhere, and nobody else hurt you just before it.
+      const fellAt = tDown != null ? tDown : tDead;
+      const hurtBy = evs.some(e => (e.type === "strike" || e.type === "condi") && e.value > 0 &&
+        !fromWorld(e.src) && e.t >= fellAt - FINISH_MS && e.t <= fellAt);
+      const fall = (generic(rawDown) || (tDown == null && generic(rawKill)) ||
+        (rawDown == null && tDown != null && generic(rawKill))) && !downEv && !hurtBy;
+      let killer = fall ? null : blow(killEv);
+      const downer = fall ? null : blow(downEv);
 
       // Condition damage: one row, named by its two largest conditions.
       const condiRow = () => {
@@ -102,8 +122,8 @@
       };
 
       let finishedBy;
-      const killEv = lastOf("kill");
-      if (killer) finishedBy = phrase(killer, killEv.src);
+      if (fall) finishedBy = "the ground";
+      else if (killer) finishedBy = phrase(killer, killEv.src);
       else {
         // No killing blow seen: the largest source in the last two seconds.
         const near = evs.filter(e => e.t >= tDead - FINISH_MS);
@@ -125,7 +145,8 @@
           for (const e of condiNear) by2.set(e.skill, (by2.get(e.skill) || 0) + e.value);
           const id = [...by2.entries()].sort((a, b) => b[1] - a[1])[0][0];
           finishedBy = skillOf(id).toLowerCase() || "conditions";
-        } else finishedBy = "your fall";
+        } else if (downer && downEv) finishedBy = phrase(downer, downEv.src); // bled out
+        else finishedBy = "your fall";
       }
 
       // Damage by source: strikes by spec (distinct agents counted), conditions as one row.
@@ -167,13 +188,13 @@
       const until = tDown != null ? tDown : tDead;
       const heals = evs.filter(e => e.type === "heal" && e.t <= until);
       const lastHeal = heals.length ? heals[heals.length - 1].t : start;
-      if (until - lastHeal >= NOHEAL_MS) {
+      if (!fall && until - lastHeal >= NOHEAL_MS) {
         moment(lastHeal, "noheal", `no heals for ${Math.round((until - lastHeal) / 1000)} seconds`, 3);
       }
       const moments = cands.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, MAX_MOMENTS)
         .sort((a, b) => a.at - b.at).map(({t, pos: p, kind, text}) => ({t, pos: p, kind, text}));
 
-      return {at: tDead, killer, downer, finishedBy, total, downedMs: tDown != null ? tDead - tDown : 0,
+      return {at: tDead, killer, downer, finishedBy, fall, total, downedMs: tDown != null ? tDead - tDown : 0,
         span: {start, down: tDown, end: tDead}, buckets, sources, moments,
         missed: missedAt != null && missedAt >= start};
     }
@@ -234,6 +255,12 @@
   function describe(r, fmt) {
     const f = fmt || (n => String(n));
     const secs = ms => Math.max(1, Math.round(ms / 1000));
+    if (r.fall) {
+      const i = Math.abs(Math.floor(Number(r.at) || 0));
+      const tail = r.total > 0 ? ` ${f(r.total)} damage in ${secs(r.span.end - r.span.start)} seconds.` : "";
+      return {headline: FALL_HEADLINES[i % FALL_HEADLINES.length], blow: {value: "", lead: "Hit the ground"},
+        sub: FALL_LINES[(i >> 3) % FALL_LINES.length] + tail};
+    }
     const headline = r.finishedBy === "your fall" ? "Defeated" : `Felled by ${r.finishedBy}`;
     // A finisher (a stomp) does no damage: no number, and the game's "Generic Kill" isn't worth naming.
     const k = r.killer;
@@ -250,7 +277,7 @@
     return {headline, blow, sub};
   }
 
-  const api = {create, article, describe, PROF, BOONS};
+  const api = {create, article, describe, PROF, BOONS, FALL_HEADLINES, FALL_LINES};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.deathRecap = api;
 })(typeof window !== "undefined" ? window : globalThis);

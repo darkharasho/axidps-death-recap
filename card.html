@@ -22,8 +22,9 @@
   .emb img, .emb .glyph { position: absolute; left: 35px; top: 35px; width: 70px; height: 70px; }
   .emb img { object-fit: contain; }
   .emb .glyph { display: grid; place-items: center; font: italic 700 46px "DR Display", Georgia, serif; color: var(--ember); }
+  /* Room below the line for descenders (g, y): overflow would clip them at line-height 0.95. */
   .felled { font: italic 700 64px/0.95 "DR Display", Georgia, serif; text-shadow: 0 3px 0 #0008;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 0.1em 0.2em 0; margin-bottom: -0.2em; }
   .blow { font-size: 22px; margin-top: 8px; color: #f3e6cf; }
   .blow strong { color: var(--ember); font-size: 30px; font-weight: 600; margin-left: 6px; }
   .sub { font-size: 17px; color: #d6c3a6; margin-top: 4px; max-width: 640px; }

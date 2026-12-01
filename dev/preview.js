@@ -15,6 +15,12 @@ const evs = [e(1000, "strike", 20, {skill: 1, value: 400, result: "normal"}), e(
   e(6400, "strike", 22, {skill: 3, value: 820, result: "down"}), e(6400, "state", 1, {state: "down", dst: 0}),
   e(8000, "strike", 20, {skill: 1, value: 1500, result: "normal"}), e(12500, "strike", 20, {skill: 2, value: 8412, result: "kill"}),
   e(12500, "state", 1, {state: "dead", dst: 0})];
+// `node dev/preview.js fall`: a fall instead (down and death from nobody, skill 23288).
+if (process.argv[2] === "fall") {
+  evs.length = 0;
+  evs.push(e(9000, "strike", 1, {skill: 23288, value: 0, result: "down"}), e(9000, "state", 1, {state: "down", dst: 0}),
+    e(9300, "strike", 1, {skill: 23288, value: 0, result: "kill"}), e(9300, "state", 1, {state: "dead", dst: 0}));
+}
 const tr = R.create({before: 10});
 let rec = null;
 for (const x of evs) rec = tr.push({events: [x], agents: AG, skills: SK, missed: 0}) || rec;

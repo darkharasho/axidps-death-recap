@@ -51,9 +51,11 @@
     // The SVG is sharp at this size; axidps before 1.0.13 has only the small PNG, so fall back to it.
     const svg = icon ? icon.replace(/\.png$/, ".svg") : "";
     return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="62" fill="#120709" stroke="#ecdfc6" stroke-width="3"/>${arcs}</svg>` +
-      (icon ? `<img src="${esc(svg)}" data-png="${esc(icon)}" alt="">` : `<div class="glyph">${esc((name || "?").charAt(0))}</div>`);
+      (icon ? `<img src="${esc(svg)}" data-png="${esc(icon)}" alt="">` : `<div class="glyph">${r.fall ? "↓" : esc((name || "?").charAt(0))}</div>`);
   }
 
+  // A pin's circle is wider than its line: one at either end of the trail is pulled in to fit.
+  const MIN_PIN = 0.012, MAX_PIN = 0.985;
   function ticks(r) {
     const max = Math.max(1, ...r.buckets.map(b => b.strike + b.condi));
     const cols = r.buckets.map(b => {
@@ -69,7 +71,7 @@
       lastPos = m.pos;
       const glyph = m.kind === "down" ? "✕" : m.kind === "strip" ? "S" : m.kind === "cc" ? "!" : "·";
       const cls = ["mark", m.kind === "down" ? "down" : "", low ? "lo" : "", m.pos > 0.72 ? "flip" : ""].join(" ");
-      return `<div class="${cls}" style="left:${(m.pos * 100).toFixed(1)}%"><b>${glyph}</b><span>${esc(m.text)}</span></div>`;
+      return `<div class="${cls}" style="left:${(Math.min(MAX_PIN, Math.max(MIN_PIN, m.pos)) * 100).toFixed(1)}%"><b>${glyph}</b><span>${esc(m.text)}</span></div>`;
     }).join("");
     return cols + pins;
   }

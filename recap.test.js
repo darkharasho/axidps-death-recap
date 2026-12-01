@@ -208,3 +208,27 @@ test("core_restart_resets", () => {
   assert.deepStrictEqual(r.span, {start: -8000, down: null, end: 2000});
   assert.strictEqual(r.total, 500, "the old session's hit is gone, the new ones are kept");
 });
+
+test("falls: a down and death from nobody, skill 23288, is the ground's doing", () => {
+  const fmt = n => String(n);
+  const gk = (t, res) => ev(t, "strike", 1, 1, {skill: 23288, value: 0, result: res});
+  let r = run([gk(5000, "down"), state(5000, "down"), gk(5300, "kill"), state(5300, "dead")]);
+  assert.strictEqual(r.fall, true);
+  assert.strictEqual(r.downer, null);
+  assert.strictEqual(r.killer, null);
+  let d = R.describe(r, fmt);
+  assert.ok(R.FALL_HEADLINES.includes(d.headline), d.headline);
+  assert.deepStrictEqual(d.blow, {value: "", lead: "Hit the ground"});
+  assert.ok(!/Generic Kill/i.test(d.headline + d.sub), d.sub);
+  // A fatal fall with no down at all.
+  r = run([ev(1000, "strike", 0, 1, {skill: 23288, value: 0, result: "kill"}), state(1000, "dead")]);
+  assert.strictEqual(r.fall, true);
+  // Someone hit you just before: not a fall, and never "Felled by generic kill".
+  r = run([hit(4000, 20, 3000), gk(5000, "down"), state(5000, "down"), gk(5300, "kill"), state(5300, "dead")]);
+  assert.strictEqual(r.fall, false);
+  assert.ok(!/generic/i.test(R.describe(r, fmt).headline), R.describe(r, fmt).headline);
+  // Bled out: downed by a Reaper, then the no-skill death; the Reaper gets the credit.
+  r = run([hit(1000, 22, 900, 3, "down"), state(1000, "down"), gk(9000, "kill"), state(9000, "dead")]);
+  assert.strictEqual(r.fall, false);
+  assert.strictEqual(R.describe(r, fmt).headline, "Felled by a Reaper");
+});
