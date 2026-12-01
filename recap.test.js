@@ -210,8 +210,11 @@ test("describe: the card's words", () => {
   assert.deepStrictEqual(R.describe(r, fmt), {
     headline: "Felled by a Berserker",
     blow: {lead: "Arc Divider, finishing blow", value: "8412"},
-    sub: "Downed by a Reaper's Ravenous Swarm 5 seconds earlier. 10512 damage in 15 seconds.",
+    sub: "Downed by a Reaper's Ravenous Swarm 5 seconds earlier. 2100 damage in the 10 seconds before going down.",
   });
+  // After a down the line counts the lead-up, like the shares, not the hits on the downed body.
+  assert.strictEqual(r.leadTotal, 2100);
+  assert.strictEqual(r.total, 10512);
   r = run([condi(1000, 22, 500, 736), state(2000, "dead")]);
   assert.deepStrictEqual(R.describe(r, fmt), {headline: "Felled by a Reaper", blow: null,
     sub: "500 damage in 10 seconds."});

@@ -239,7 +239,7 @@
       const moments = cands.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, MAX_MOMENTS)
         .sort((a, b) => a.at - b.at).map(({t, pos: p, kind, text}) => ({t, pos: p, kind, text}));
 
-      return {at: tDead, killer, downer, credit, finishedBy, fall, bledOut, total, downedMs: tDown != null ? tDead - tDown : 0,
+      return {at: tDead, killer, downer, credit, finishedBy, fall, bledOut, total, leadTotal, downedMs: tDown != null ? tDead - tDown : 0,
         span: {start, down: tDown, end: tDead}, buckets, sources, moments,
         missed: missedAt != null && missedAt >= start};
     }
@@ -321,9 +321,14 @@
       const how = r.downer.skill ? `${article(r.downer.name)}'s ${r.downer.skill}` : article(r.downer.name);
       sub += `Downed by ${how} ${secs(r.downedMs)} seconds earlier. `;
     }
-    sub += r.total > 0 ? `${f(r.total)} damage in ${secs(r.span.end - r.span.start)} seconds.`
-      : "Nothing hit you that axidps saw.";
-    return {headline, blow, sub};
+    // After a down, count what led to it, like the headline and the shares; hits on the downed
+    // body would make the finisher look like the biggest threat.
+    const lead = r.span.down != null && r.leadTotal != null;
+    const dmg = lead ? r.leadTotal : r.total;
+    sub += dmg > 0 ? (lead ? `${f(dmg)} damage in the ${secs(r.span.down - r.span.start)} seconds before going down.`
+      : `${f(dmg)} damage in ${secs(r.span.end - r.span.start)} seconds.`)
+      : r.total > 0 ? "" : "Nothing hit you that axidps saw.";
+    return {headline, blow, sub: sub.trim()};
   }
 
   const api = {create, article, describe, PROF, BOONS, FALL_HEADLINES, FALL_LINES};
