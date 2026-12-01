@@ -36,6 +36,12 @@
   const COLOURS = ["#f2a03d", "#c98ee0", "#9aa1ab", "#ecdfc6"];
   function colourOf(src, i) { return src.condi ? "#9a6be0" : COLOURS[i % COLOURS.length]; }
 
+  // A fall's emblem: someone tumbling head first, limbs everywhere, with speed lines above.
+  // Plain shapes only (no filters: Servo draws those differently).
+  const FALLER = `<svg class="faller" viewBox="0 0 70 70" fill="none" stroke="#f2a03d" stroke-linecap="round"
+    stroke-linejoin="round"><g stroke-width="2" opacity=".55"><path d="M10 10v12M18 3v9M54 2v10M61 12v10"/></g>
+    <g transform="rotate(-14 35 36)" stroke-width="4.5"><circle cx="35" cy="58" r="6.5" fill="#f2a03d" stroke="none"/>
+    <path d="M35 49V33M35 33l-9-10-3-11M35 33l10-9 7-8M35 46l-11-3-8-9M35 46l11 1 7 7"/></g></svg>`;
   function emblem(r) {
     const C = 2 * Math.PI * 52;
     let off = 0, arcs = "";
@@ -51,7 +57,7 @@
     // The SVG is sharp at this size; axidps before 1.0.13 has only the small PNG, so fall back to it.
     const svg = icon ? icon.replace(/\.png$/, ".svg") : "";
     return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="62" fill="#120709" stroke="#ecdfc6" stroke-width="3"/>${arcs}</svg>` +
-      (icon ? `<img src="${esc(svg)}" data-png="${esc(icon)}" alt="">` : `<div class="glyph">${r.fall ? "↓" : esc((name || "?").charAt(0))}</div>`);
+      (icon ? `<img src="${esc(svg)}" data-png="${esc(icon)}" alt="">` : (r.fall ? FALLER : `<div class="glyph">${esc((name || "?").charAt(0))}</div>`));
   }
 
   // A pin's circle is wider than its line: one at either end of the trail is pulled in to fit.
