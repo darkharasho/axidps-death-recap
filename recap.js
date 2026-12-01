@@ -21,10 +21,25 @@
   const NO_SKILL = 23288;
   // A fall's card is a bit mean about it; picked by the death's time so every window agrees.
   const FALL_HEADLINES = ["Felled by gravity", "The ground won", "Gravity: 1, you: 0", "Forgot to glide",
-    "Floor is undefeated"];
-  const FALL_LINES = ["Nobody pushed you. axidps checked.", "A short trip and a sudden stop.",
-    "The floor did all the damage. It usually does.", "Next time, try landing.",
-    "Bold of you to assume you could fly."];
+    "Floor is undefeated", "Splat", "Down you go", "Felled by the floor"];
+  const FALL_LINES = [
+    "It's not the high speed that did it. It's the suddenly stopping.",
+    "Nobody pushed you. axidps checked.",
+    "A short trip and a sudden stop.",
+    "The floor did all the damage. It usually does.",
+    "Next time, try landing.",
+    "Bold of you to assume you could fly.",
+    "Your glider was right there.",
+    "Terminal velocity: reached. Ground: also reached.",
+    "That ledge didn't need you to test it.",
+    "You have been defeated by a very ordinary hill.",
+    "Physics doesn't care how much toughness you have.",
+    "The fall was fine. The landing, less so.",
+    "Your squad saw that. They all saw that.",
+    "Somewhere, a commander is sighing.",
+    "Ten out of ten dive. Zero out of ten landing.",
+    "Gravity has no cooldown.",
+  ];
 
   const article = name => (/^[aeiou]/i.test(name) ? "an " : "a ") + name;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
