@@ -81,7 +81,8 @@ test("condi_row", () => {
 test("no_killer_headline", () => {
   let r = run([condi(1000, 22, 500, 736), condi(1900, 22, 700, 736), state(2000, "dead")]);
   assert.strictEqual(r.killer, null);
-  assert.strictEqual(r.finishedBy, "bleeding");
+  assert.strictEqual(r.finishedBy, "a Reaper", "a condition death names who applied them");
+  assert.deepStrictEqual(r.credit, {name: "Reaper", value: 1200, player: true});
   r = run([state(2000, "dead")]);
   assert.strictEqual(r.killer, null);
   assert.strictEqual(r.finishedBy, "your fall");
@@ -150,11 +151,11 @@ test("buffer_keeps_long_downed", () => {
   assert.ok(r.sources.find(s => s.name === "Reaper").value >= 777, "hits from before the down are kept");
 });
 
-test("bled out: the one who downed you gets the credit", () => {
+test("bled out: the biggest contributor gets the credit, not \"downed\"", () => {
   // The game's kill when downed health runs out comes from nobody, with the "Downed" skill.
   const tr = R.create({before: 10});
   const evs = [hit(1000, 20, 1200), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
-    condi(5000, 22, 400, 737), ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
+    condi(5000, 22, 400, 737), hit(6000, 21, 500), ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
   let out = null;
   for (const e of evs) { const r = tr.push({events: [e], agents: AGENTS, skills: Object.assign({770: "Downed"}, SKILLS), missed: 0}); if (r) out = r; }
   const r = tr.flush() || out;
@@ -163,10 +164,11 @@ test("bled out: the one who downed you gets the credit", () => {
   const d = R.describe(r, String);
   assert.strictEqual(d.headline, "Felled by a Spellbreaker");
   assert.deepStrictEqual(d.blow, {value: "", lead: "Bled out while downed"});
-  // Stomped by someone: still theirs.
+  // Stomped: the Reaper did all the damage, so it's theirs; the stomper is named on the blow line.
   const s = run([hit(1000, 22, 900, 3, "down"), state(1000, "down"), hit(4000, 20, 0, 2, "kill"), state(4000, "dead")]);
   assert.strictEqual(s.bledOut, false);
-  assert.strictEqual(s.finishedBy, "a Berserker");
+  assert.strictEqual(s.finishedBy, "a Reaper");
+  assert.deepStrictEqual(R.describe(s, String).blow, {value: "", lead: "Finished off by a Berserker"});
 });
 
 test("article and names", () => {
@@ -186,12 +188,16 @@ test("describe: the card's words", () => {
     sub: "Downed by a Reaper's Ravenous Swarm 5 seconds earlier. 10512 damage in 15 seconds.",
   });
   r = run([condi(1000, 22, 500, 736), state(2000, "dead")]);
-  assert.deepStrictEqual(R.describe(r, fmt), {headline: "Felled by bleeding", blow: null,
+  assert.deepStrictEqual(R.describe(r, fmt), {headline: "Felled by a Reaper", blow: null,
     sub: "500 damage in 10 seconds."});
   // A stomp: the finisher does no damage, so no number and no "Generic Kill".
   r = run([hit(1000, 22, 900, 3, "down"), state(1000, "down"), hit(4000, 20, 0, 2, "kill"), state(4000, "dead")]);
-  assert.strictEqual(R.describe(r, fmt).headline, "Felled by a Berserker");
-  assert.deepStrictEqual(R.describe(r, fmt).blow, {value: "", lead: "Finished off while downed"});
+  assert.strictEqual(R.describe(r, fmt).headline, "Felled by a Reaper");
+  assert.deepStrictEqual(R.describe(r, fmt).blow, {value: "", lead: "Finished off by a Berserker"});
+  // The most damage wins the headline, even when someone else landed the last hit.
+  r = run([hit(1000, 22, 9000, 3), hit(1500, 20, 800, 2, "kill"), state(1500, "dead")]);
+  assert.strictEqual(R.describe(r, fmt).headline, "Felled by a Reaper");
+  assert.deepStrictEqual(R.describe(r, fmt).blow, {value: "800", lead: "Arc Divider from a Berserker, finishing blow"});
   r = run([state(2000, "dead")]);
   assert.strictEqual(R.describe(r, fmt).headline, "Defeated");
   assert.strictEqual(R.describe(r, fmt).sub, "Nothing hit you that axidps saw.");

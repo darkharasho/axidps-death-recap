@@ -54,9 +54,11 @@
         `stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 70 70)"/>`;
       off += s.share * C;
     });
-    const name = r.killer ? r.killer.name : (r.sources[0] && !r.sources[0].condi ? r.sources[0].name : "");
+    // The emblem is whoever the headline names: the biggest contributor.
+    const who = r.credit || r.killer;
+    const name = who ? who.name : (r.sources[0] && !r.sources[0].condi ? r.sources[0].name : "");
     // Only another player has a spec icon; an NPC or the world gets its initial.
-    const icon = r.killer && r.killer.player && axidps.specIcon ? axidps.specIcon(name) : "";
+    const icon = who && who.player && axidps.specIcon ? axidps.specIcon(name) : "";
     // The SVG is sharp at this size; axidps before 1.0.13 has only the small PNG, so fall back to it.
     const svg = icon ? icon.replace(/\.png$/, ".svg") : "";
     return `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="62" fill="#120709" stroke="#ecdfc6" stroke-width="3"/>${arcs}</svg>` +

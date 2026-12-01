@@ -8,7 +8,8 @@ a card appears above the middle of the screen.
 ## What it does
 
 - **The card** appears when you're fully dead, not just downed. It shows:
-  - who finished you and with what skill, and who downed you;
+  - who did the most damage to you (the headline names their class), who finished you and
+    with what skill, and who downed you;
   - your last seconds as one bar per second: strikes, conditions, and the time you spent downed;
   - pins for the moments that led there: your stability or aegis stripped (and by what spec),
     crowd control that landed on you, going down, and a long stretch without heals;

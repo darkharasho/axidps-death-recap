@@ -168,6 +168,22 @@
         else finishedBy = "your fall";
       }
 
+      // The headline credits whoever did the most damage (strikes and their conditions, pets for
+      // their master, grouped by spec like the sources below), so it names a class whenever one
+      // hurt you. Only damage from nobody at all leaves the old cause (a skill, a condition).
+      let credit = null;
+      if (!fall) {
+        const by = new Map();
+        for (const e of strikes.concat(condis)) {
+          if (fromWorld(e.src)) continue;
+          const k = nameOf(e.src), v = by.get(k) || {name: k, value: 0, player: isPlayer(e.src)};
+          v.value += e.value;
+          by.set(k, v);
+        }
+        credit = [...by.values()].sort((a, b) => b.value - a.value)[0] || null;
+        if (credit) finishedBy = article(credit.name);
+      }
+
       // Damage by source: strikes by spec (distinct agents counted), conditions as one row.
       const bySrc = new Map();
       for (const e of strikes) {
@@ -213,7 +229,7 @@
       const moments = cands.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, MAX_MOMENTS)
         .sort((a, b) => a.at - b.at).map(({t, pos: p, kind, text}) => ({t, pos: p, kind, text}));
 
-      return {at: tDead, killer, downer, finishedBy, fall, bledOut, total, downedMs: tDown != null ? tDead - tDown : 0,
+      return {at: tDead, killer, downer, credit, finishedBy, fall, bledOut, total, downedMs: tDown != null ? tDead - tDown : 0,
         span: {start, down: tDown, end: tDead}, buckets, sources, moments,
         missed: missedAt != null && missedAt >= start};
     }
@@ -284,8 +300,12 @@
     // A finisher (a stomp) does no damage: no number, and the game's "Generic Kill" isn't worth naming.
     const k = r.killer;
     const finisher = k && !(k.value > 0);
-    const blow = r.bledOut ? {value: "", lead: "Bled out while downed"} : !k ? null : finisher ? {value: "", lead: r.downer ? "Finished off while downed" : "Finishing blow"}
-      : {value: f(k.value), lead: k.skill && k.skill !== k.name ? `${k.skill}, finishing blow` : "Finishing blow"};
+    // The headline names the biggest contributor; a finisher who isn't them is named here.
+    const by = k && k.player && r.credit && r.credit.name !== k.name ? article(k.name) : "";
+    const blow = r.bledOut ? {value: "", lead: "Bled out while downed"} : !k ? null
+      : finisher ? {value: "", lead: by ? `Finished off by ${by}` : r.downer ? "Finished off while downed" : "Finishing blow"}
+      : {value: f(k.value), lead: (k.skill && k.skill !== k.name ? `${k.skill}${by ? " from " + by : ""}, finishing blow`
+        : by ? `Finishing blow from ${by}` : "Finishing blow")};
     let sub = "";
     if (r.downer) {
       const how = r.downer.skill ? `${article(r.downer.name)}'s ${r.downer.skill}` : article(r.downer.name);
