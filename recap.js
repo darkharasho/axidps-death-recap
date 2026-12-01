@@ -114,8 +114,11 @@
       // "Generic Kill" from nobody isn't a blow worth naming: a fall, or bleeding out while downed.
       const generic = e => !!e && fromWorld(e.src) && e.skill === NO_SKILL;
       const rawKill = lastOf("kill"), rawDown = tDown != null ? lastOf("down") : null;
-      const killEv = generic(rawKill) ? null : rawKill;
       const downEv = generic(rawDown) ? null : rawDown;
+      // Downed by someone, then killed by nobody (the game names it "Downed"): you bled out, and
+      // the one who downed you gets the credit.
+      const bledOut = !!rawKill && fromWorld(rawKill.src) && tDown != null && !!downEv && !fromWorld(downEv.src);
+      const killEv = generic(rawKill) || bledOut ? null : rawKill;
       // A fall: the down (or death) came from nowhere, and nobody else hurt you just before it.
       const fellAt = tDown != null ? tDown : tDead;
       const hurtBy = evs.some(e => (e.type === "strike" || e.type === "condi") && e.value > 0 &&
@@ -138,6 +141,7 @@
 
       let finishedBy;
       if (fall) finishedBy = "the ground";
+      else if (bledOut) finishedBy = phrase(downer, downEv.src);
       else if (killer) finishedBy = phrase(killer, killEv.src);
       else {
         // No killing blow seen: the largest source in the last two seconds.
@@ -209,7 +213,7 @@
       const moments = cands.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, MAX_MOMENTS)
         .sort((a, b) => a.at - b.at).map(({t, pos: p, kind, text}) => ({t, pos: p, kind, text}));
 
-      return {at: tDead, killer, downer, finishedBy, fall, total, downedMs: tDown != null ? tDead - tDown : 0,
+      return {at: tDead, killer, downer, finishedBy, fall, bledOut, total, downedMs: tDown != null ? tDead - tDown : 0,
         span: {start, down: tDown, end: tDead}, buckets, sources, moments,
         missed: missedAt != null && missedAt >= start};
     }
@@ -280,7 +284,7 @@
     // A finisher (a stomp) does no damage: no number, and the game's "Generic Kill" isn't worth naming.
     const k = r.killer;
     const finisher = k && !(k.value > 0);
-    const blow = !k ? null : finisher ? {value: "", lead: r.downer ? "Finished off while downed" : "Finishing blow"}
+    const blow = r.bledOut ? {value: "", lead: "Bled out while downed"} : !k ? null : finisher ? {value: "", lead: r.downer ? "Finished off while downed" : "Finishing blow"}
       : {value: f(k.value), lead: k.skill && k.skill !== k.name ? `${k.skill}, finishing blow` : "Finishing blow"};
     let sub = "";
     if (r.downer) {

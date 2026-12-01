@@ -150,6 +150,25 @@ test("buffer_keeps_long_downed", () => {
   assert.ok(r.sources.find(s => s.name === "Reaper").value >= 777, "hits from before the down are kept");
 });
 
+test("bled out: the one who downed you gets the credit", () => {
+  // The game's kill when downed health runs out comes from nobody, with the "Downed" skill.
+  const tr = R.create({before: 10});
+  const evs = [hit(1000, 20, 1200), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
+    condi(5000, 22, 400, 737), ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
+  let out = null;
+  for (const e of evs) { const r = tr.push({events: [e], agents: AGENTS, skills: Object.assign({770: "Downed"}, SKILLS), missed: 0}); if (r) out = r; }
+  const r = tr.flush() || out;
+  assert.strictEqual(r.bledOut, true);
+  assert.strictEqual(r.finishedBy, "a Spellbreaker");
+  const d = R.describe(r, String);
+  assert.strictEqual(d.headline, "Felled by a Spellbreaker");
+  assert.deepStrictEqual(d.blow, {value: "", lead: "Bled out while downed"});
+  // Stomped by someone: still theirs.
+  const s = run([hit(1000, 22, 900, 3, "down"), state(1000, "down"), hit(4000, 20, 0, 2, "kill"), state(4000, "dead")]);
+  assert.strictEqual(s.bledOut, false);
+  assert.strictEqual(s.finishedBy, "a Berserker");
+});
+
 test("article and names", () => {
   assert.strictEqual(R.article("Elementalist"), "an Elementalist");
   assert.strictEqual(R.article("Reaper"), "a Reaper");
