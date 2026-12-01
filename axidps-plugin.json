@@ -1,7 +1,7 @@
 {
   "id": "darkharasho.death-recap",
   "name": "Death Recap",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "author": "darkharasho",
   "api": 1,
   "permissions": ["combat", "game"],

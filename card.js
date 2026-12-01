@@ -20,10 +20,13 @@
   let stayTimer = 0, outTimer = 0;
   const tracker = R.create({before: settings.before});
 
-  // ---- size: drawn at W x H, scaled to the screen (about 43% of its width, never larger) -----
+  // ---- size: drawn at W x H, scaled to the screen (about 43% of its width, at most 1000 px) -----
+  // axidps caps a window at 1000 px wide, so the card never scales past that (on 2560 px and wider
+  // screens it would be 1100 and lose its right edge).
+  const MAX_W = 1000;
   function scale() {
     const sw = game && game.screen && game.screen.w ? game.screen.w : 1920;
-    return Math.min(1, Math.max(0.55, (sw * 0.43) / W));
+    return Math.min(MAX_W / W, Math.max(0.55, (sw * 0.43) / W));
   }
   function fit() {
     const s = scale();
