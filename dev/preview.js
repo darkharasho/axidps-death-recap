@@ -25,6 +25,13 @@ const tr = R.create({before: 10});
 let rec = null;
 for (const x of evs) rec = tr.push({events: [x], agents: AG, skills: SK, missed: 0}) || rec;
 rec = tr.flush() || rec;
+// `node dev/preview.js crowded`: pins bunched up like a real WvW death, to check they don't overlap.
+if (process.argv[2] === "crowded") {
+  rec.moments = [{t: 0, pos: 0.02, kind: "noheal", text: "no heals for 10 seconds"},
+    {t: 0, pos: 0.07, kind: "cc", text: "crowd control from a Virtuoso, Generic Kill"},
+    {t: 0, pos: 0.4, kind: "strip", text: "fury stripped by a Spellbreaker"},
+    {t: 0, pos: 0.42, kind: "down", text: "downed"}];
+}
 const dir = path.join(__dirname, "..");
 let html = fs.readFileSync(path.join(dir, "card.html"), "utf8");
 const stub = `<script>window.axidps = {window: {show() {}, hide() {}, toggle() {}}, on() {}, ready(f) { f(); },

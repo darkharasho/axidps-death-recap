@@ -170,17 +170,22 @@
 
       // The headline credits whoever did the most damage (strikes and their conditions, pets for
       // their master, grouped by spec like the sources below), so it names a class whenever one
-      // hurt you. Only damage from nobody at all leaves the old cause (a skill, a condition).
+      // hurt you. If you were downed, only the lead-up to the down counts: that's the fight you
+      // lost, not what landed while you lay there. Only damage from nobody at all leaves the old
+      // cause (a skill, a condition).
       let credit = null;
       if (!fall) {
-        const by = new Map();
-        for (const e of strikes.concat(condis)) {
-          if (fromWorld(e.src)) continue;
-          const k = nameOf(e.src), v = by.get(k) || {name: k, value: 0, player: isPlayer(e.src)};
-          v.value += e.value;
-          by.set(k, v);
-        }
-        credit = [...by.values()].sort((a, b) => b.value - a.value)[0] || null;
+        const tally = upTo => {
+          const by = new Map();
+          for (const e of strikes.concat(condis)) {
+            if (fromWorld(e.src) || e.t > upTo) continue;
+            const k = nameOf(e.src), v = by.get(k) || {name: k, value: 0, player: isPlayer(e.src)};
+            v.value += e.value;
+            by.set(k, v);
+          }
+          return [...by.values()].sort((a, b) => b.value - a.value)[0] || null;
+        };
+        credit = (tDown != null && tally(tDown)) || tally(Infinity);
         if (credit) finishedBy = article(credit.name);
       }
 

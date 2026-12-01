@@ -32,7 +32,7 @@ test("normal_death", () => {
   assert.ok(r);
   assert.deepStrictEqual(r.killer, {name: "Berserker", skill: "Arc Divider", value: 8412, player: true});
   assert.deepStrictEqual(r.downer, {name: "Reaper", skill: "Ravenous Swarm", value: 900, player: true});
-  assert.strictEqual(r.finishedBy, "a Berserker");
+  assert.strictEqual(r.finishedBy, "a Reaper", "the Reaper did most before the down; the Berserker hit a downed body");
   assert.strictEqual(r.downedMs, 5000);
   assert.strictEqual(r.total, 1200 + 3000 + 900 + 8412);
   assert.deepStrictEqual(r.span, {start: -7000, down: 3000, end: 8000});
@@ -155,7 +155,7 @@ test("bled out: the biggest contributor gets the credit, not \"downed\"", () => 
   // The game's kill when downed health runs out comes from nobody, with the "Downed" skill.
   const tr = R.create({before: 10});
   const evs = [hit(1000, 20, 1200), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
-    condi(5000, 22, 400, 737), hit(6000, 21, 500), ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
+    hit(2000, 21, 500), condi(5000, 22, 400, 737), ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
   let out = null;
   for (const e of evs) { const r = tr.push({events: [e], agents: AGENTS, skills: Object.assign({770: "Downed"}, SKILLS), missed: 0}); if (r) out = r; }
   const r = tr.flush() || out;
@@ -169,6 +169,26 @@ test("bled out: the biggest contributor gets the credit, not \"downed\"", () => 
   assert.strictEqual(s.bledOut, false);
   assert.strictEqual(s.finishedBy, "a Reaper");
   assert.deepStrictEqual(R.describe(s, String).blow, {value: "", lead: "Finished off by a Berserker"});
+});
+
+test("credit: the lead-up to the down counts, not what hit you while downed", () => {
+  // A Spellbreaker does most of the work and downs you; a Reaper then pours damage into your
+  // downed body and you bleed out. The Spellbreaker felled you.
+  const tr = R.create({before: 10});
+  const evs = [hit(1000, 21, 3000), hit(1500, 20, 800), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
+    hit(4000, 22, 9000, 3), condi(5000, 22, 4000, 737),
+    ev(9000, "strike", 0, 1, {skill: 770, value: 0, result: "kill"}), state(9000, "dead")];
+  let out = null;
+  for (const e of evs) { const r = tr.push({events: [e], agents: AGENTS, skills: Object.assign({770: "Downed"}, SKILLS), missed: 0}); if (r) out = r; }
+  const r = tr.flush() || out;
+  assert.strictEqual(r.credit.name, "Spellbreaker");
+  assert.strictEqual(R.describe(r, String).headline, "Felled by a Spellbreaker");
+  assert.deepStrictEqual(R.describe(r, String).blow, {value: "", lead: "Bled out while downed"});
+  // Stomped by the Reaper instead: still the Spellbreaker's, and the Reaper is named as the finisher.
+  const s = run([hit(1000, 21, 3000), hit(3000, 21, 900, 2, "down"), state(3000, "down"),
+    hit(4000, 22, 9000, 3), hit(6000, 22, 0, 3, "kill"), state(6000, "dead")]);
+  assert.strictEqual(s.finishedBy, "a Spellbreaker");
+  assert.deepStrictEqual(R.describe(s, String).blow, {value: "", lead: "Finished off by a Reaper"});
 });
 
 test("article and names", () => {

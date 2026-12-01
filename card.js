@@ -87,6 +87,37 @@
     return cols + pins;
   }
 
+  // Pins are laid out once their labels can be measured: each takes the first row, reading
+  // rightward or else leftward, where its label covers no other label, circle or pin line.
+  const PIN_ROWS = [-30, -4, 22];
+  const GAP = 6;
+  function placePins() {
+    const marks = [...$("ticks").querySelectorAll(".mark")];
+    const W = $("ticks").offsetWidth;
+    if (!marks.length || !W) return; // not measurable: keep the classes ticks() gave them
+    const placed = []; // {row, x0, x1} boxes, plus each pin's line in the rows below it
+    const free = (row, x0, x1) => !placed.some(b => b.row === row && x0 < b.x1 + GAP && x1 > b.x0 - GAP);
+    for (const m of marks) {
+      const x = m.offsetLeft, w = m.querySelector("span").offsetWidth;
+      const right = [x + 14, x + 14 + w], left = [x - 14 - w, x - 14];
+      const sides = x + 14 + w <= W ? [right, left] : [left, right];
+      let pick = null;
+      for (let row = 0; row < PIN_ROWS.length && !pick; row++) {
+        if (!free(row, x - 11, x + 7)) continue; // its circle
+        for (const [a, b] of sides) {
+          if (a >= 0 && b <= W && free(row, a, b)) { pick = {row, a, b, flip: a < x}; break; }
+        }
+      }
+      // Nowhere clear: the row with the least overlap is the last one; read it inward.
+      if (!pick) pick = {row: PIN_ROWS.length - 1, a: sides[0][0], b: sides[0][1], flip: sides[0][0] < x};
+      m.classList.remove("lo", "flip");
+      if (pick.flip) m.classList.add("flip");
+      m.style.top = PIN_ROWS[pick.row] + "px";
+      placed.push({row: pick.row, x0: pick.a, x1: pick.b}, {row: pick.row, x0: x - 11, x1: x + 7});
+      for (let row = pick.row + 1; row < PIN_ROWS.length; row++) placed.push({row, x0: x - 1, x1: x + 1});
+    }
+  }
+
   function who(r) {
     return r.sources.slice(0, 3).map((s, i) =>
       `<div style="color:${colourOf(s, i)}"><span class="dot">${s.condi ? "~" : s.count}</span>` +
@@ -102,6 +133,7 @@
     $("blow").innerHTML = !d.blow ? "" : esc(d.blow.lead) + (d.blow.value ? ` <strong>${esc(d.blow.value)}</strong>` : "");
     $("sub").textContent = d.sub;
     $("ticks").innerHTML = ticks(r);
+    placePins();
     $("from").textContent = `${Math.round((r.span.end - r.span.start) / 1000)} seconds before`;
     $("who").innerHTML = who(r);
     $("missed").textContent = r.missed ? "Some combat events were missed." : "";
